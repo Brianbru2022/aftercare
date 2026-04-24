@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  --background: #eef2f3;
+  --foreground: #17313f;
+  --card: #ffffff;
+  --card-strong: #ffffff;
+  --muted: #f3f7f8;
+  --muted-foreground: #6b7f8c;
+  --border: #d9e4e8;
+  --border-strong: #a9bcc6;
+  --primary: #0b7d80;
+  --primary-foreground: #f4f9ff;
+  --accent: #0f9498;
+  --accent-foreground: #f5fffe;
+  --danger: #a43d46;
+  --gloss-highlight: rgba(255, 255, 255, 0.45);
+  --shadow-soft: 0 8px 24px rgba(31, 53, 66, 0.06);
+  --shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(180deg, #edf2f4 0%, #e9eef1 100%);
+  color: var(--foreground);
+  font-family: "Segoe UI", "Aptos", sans-serif;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: rgba(24, 78, 119, 0.18);
+}

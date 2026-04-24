@@ -1,0 +1,442 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  ADMIN
+  DIRECTOR
+  AFTERCARE_MANAGER
+  COORDINATOR
+  SITE_MANAGER
+}
+
+enum SiteStatus {
+  ACTIVE
+  INACTIVE
+  COMPLETED
+}
+
+enum PlotStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum PlotPlanStatus {
+  AVAILABLE
+  RESERVED_SOLD
+  FUTURE_RELEASE
+  UNKNOWN
+}
+
+enum CaseStatus {
+  NEW
+  TRIAGE
+  IN_PROGRESS
+  AWAITING_CONTRACTOR
+  AWAITING_CUSTOMER
+  COMPLETED
+  CLOSED
+  REOPENED
+}
+
+enum CaseSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NextActionType {
+  LOG_CASE
+  ISSUE_DEFECT_NOTICE
+  CALL_CUSTOMER
+  CHASE_CONTRACTOR
+  REVIEW_INTERNAL
+  ARRANGE_APPOINTMENT
+  SITE_INSPECTION
+  UPDATE_RECORD
+  CLOSE_CASE
+  OTHER
+}
+
+enum AppointmentStatus {
+  NOT_ARRANGED
+  REQUESTED
+  CONFIRMED
+  MISSED
+  COMPLETED
+  RESCHEDULED
+}
+
+enum AppointmentWindow {
+  AM
+  PM
+  ALL_DAY
+}
+
+enum CostEntryType {
+  ESTIMATE
+  ACTUAL
+}
+
+enum CaseEventType {
+  CASE_CREATED
+  STATUS_CHANGED
+  OWNER_ASSIGNED
+  CASE_UPDATED
+  NOTE_ADDED
+  COMMUNICATION_ADDED
+  APPOINTMENT_ADDED
+  COST_ADDED
+  DOCUMENT_ADDED
+}
+
+enum CaseEventRelatedType {
+  STATUS_HISTORY
+  ASSIGNMENT
+  APPOINTMENT
+  COST
+  NOTE
+  COMMUNICATION
+}
+
+enum AuditEntityType {
+  SITE
+  PLOT
+  CASE
+  USER
+}
+
+enum AuditEventType {
+  CREATED
+  UPDATED
+  STATUS_CHANGED
+  ASSIGNED
+  LOGIN
+  COMMUNICATION_ADDED
+  APPOINTMENT_ADDED
+  DOCUMENT_ADDED
+}
+
+enum CommunicationType {
+  PHONE
+  EMAIL_INCOMING
+  EMAIL_OUTGOING
+  VISIT
+  LETTER
+}
+
+enum CommunicationDirection {
+  INCOMING
+  OUTGOING
+}
+
+enum CommunicationTone {
+  COMPLAINT
+  NEUTRAL
+  POSITIVE
+}
+
+enum DocumentType {
+  PHOTO
+  DOCUMENT
+}
+
+model User {
+  id                   String       @id @default(cuid())
+  name                 String
+  email                String       @unique
+  passwordHash         String
+  role                 UserRole
+  active               Boolean      @default(true)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  assignedCases        Case[]       @relation("CaseOwner")
+  nextActionOwnedCases Case[]       @relation("CaseNextActionOwner")
+  caseEvents           CaseEvent[]  @relation("CaseEventActor")
+  auditEvents          AuditEvent[] @relation("AuditEventActor")
+  communications       Communication[]
+  documents            Document[]
+}
+
+model Site {
+  id         String     @id @default(cuid())
+  name       String
+  code       String?    @unique
+  region     String?
+  status     SiteStatus @default(ACTIVE)
+  activeFlag Boolean    @default(true)
+  planImagePath String?
+  planImageMimeType String?
+  planImageUploadedAt DateTime?
+  siteMapScene Json?
+  siteMapSceneVersion Int @default(1)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  plots      Plot[]
+  cases      Case[]
+  contractors Contractor[]
+}
+
+model Contractor {
+  id               String   @id @default(cuid())
+  siteId           String?
+  tradeId          String
+  name             String
+  contactName      String
+  contactPhone     String
+  contactEmail     String
+  isMainContractor Boolean  @default(false)
+  activeFlag       Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  site             Site?    @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  trade            Trade    @relation(fields: [tradeId], references: [id], onDelete: Restrict)
+
+  @@index([siteId])
+  @@index([tradeId])
+  @@index([activeFlag])
+}
+
+model Trade {
+  id         String       @id @default(cuid())
+  name       String       @unique
+  activeFlag Boolean      @default(true)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  contractors Contractor[]
+
+  @@index([activeFlag])
+}
+
+model Plot {
+  id                  String     @id @default(cuid())
+  siteId              String
+  plotNumber          String
+  isGeneralSitePlot   Boolean    @default(false)
+  planPosX            Float?
+  planPosY            Float?
+  houseType           String?
+  planStatus          PlotPlanStatus @default(UNKNOWN)
+  clientName          String?
+  clientEmail         String?
+  clientPhone         String?
+  movedInDate         DateTime?
+  addressLine1        String
+  addressLine2        String?
+  town                String?
+  postcode            String?
+  propertyType        String?
+  bedrooms            Int?
+  legalCompletionDate DateTime?
+  handoverDate        DateTime?
+  plotStatus          PlotStatus @default(ACTIVE)
+  completedFlag       Boolean    @default(false)
+  completionDate      DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  site                Site       @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  cases               Case[]
+  communications      Communication[]
+  documents           Document[]
+
+  @@unique([siteId, plotNumber])
+  @@index([siteId])
+  @@index([completedFlag])
+  @@index([isGeneralSitePlot])
+}
+
+model Case {
+  id                    String       @id @default(cuid())
+  siteId                String
+  plotId                String
+  caseReference         String       @unique
+  title                 String
+  description           String
+  reportedDate          DateTime
+  severity              CaseSeverity @default(MEDIUM)
+  status                CaseStatus   @default(NEW)
+  ownerUserId           String?
+  nextActionType        NextActionType?
+  nextActionDueDate     DateTime?
+  nextActionOwnerUserId String?
+  targetResponseDate    DateTime?
+  targetResolutionDate  DateTime?
+  firstActionDate       DateTime?
+  lastActivityDate      DateTime?
+  closedDate            DateTime?
+  reopenCount           Int          @default(0)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  site                Site                @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  plot                Plot                @relation(fields: [plotId], references: [id], onDelete: Restrict)
+  ownerUser           User?               @relation("CaseOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  nextActionOwnerUser User?               @relation("CaseNextActionOwner", fields: [nextActionOwnerUserId], references: [id], onDelete: SetNull)
+  statusHistory       CaseStatusHistory[]
+  assignments         CaseAssignment[]
+  events              CaseEvent[]
+  auditEvents         AuditEvent[]
+  appointments        Appointment[]
+  costs               Cost[]
+  communications      Communication[]
+  documents           Document[]
+
+  @@index([siteId, status])
+  @@index([plotId])
+  @@index([ownerUserId, status])
+  @@index([nextActionDueDate])
+  @@index([lastActivityDate])
+}
+
+model CaseStatusHistory {
+  id          String     @id @default(cuid())
+  caseId      String
+  fromStatus  CaseStatus?
+  toStatus    CaseStatus
+  changedById String?
+  changedAt   DateTime   @default(now())
+  note        String?
+
+  case        Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, changedAt])
+}
+
+model CaseAssignment {
+  id             String   @id @default(cuid())
+  caseId         String
+  assignedUserId String
+  assignedById   String?
+  assignedAt     DateTime @default(now())
+  endedAt        DateTime?
+
+  case           Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, assignedAt])
+  @@index([assignedUserId, endedAt])
+}
+
+model Appointment {
+  id                   String             @id @default(cuid())
+  caseId               String
+  targetAttendanceDate DateTime?
+  agreedDate           DateTime?
+  timeWindow           AppointmentWindow?
+  status               AppointmentStatus  @default(NOT_ARRANGED)
+  attendedFlag         Boolean?
+  accessNotes          String?
+  outcomeNotes         String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  case                 Case               @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+}
+
+model Communication {
+  id               String                 @id @default(cuid())
+  caseId           String
+  plotId           String
+  interactionAt    DateTime               @default(now())
+  interactionType  CommunicationType
+  direction        CommunicationDirection
+  summary          String
+  detailNotes      String
+  staffUserId      String
+  followUpRequired Boolean                @default(false)
+  followUpDate     DateTime?
+  tone             CommunicationTone
+  createdAt        DateTime               @default(now())
+
+  case             Case                   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  plot             Plot                   @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  staffUser        User                   @relation(fields: [staffUserId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, interactionAt])
+  @@index([plotId, interactionAt])
+}
+
+model Cost {
+  id               String        @id @default(cuid())
+  caseId           String
+  costType         String
+  estimateOrActual CostEntryType
+  amount           Decimal       @db.Decimal(10, 2)
+  isRecoverable    Boolean       @default(false)
+  notes            String?
+  recordedAt       DateTime      @default(now())
+
+  case             Case          @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+}
+
+model Document {
+  id           String       @id @default(cuid())
+  caseId       String?
+  plotId       String?
+  fileName     String
+  storagePath  String
+  fileSize     Int
+  mimeType     String
+  documentType DocumentType
+  uploadedById String
+  uploadedAt   DateTime     @default(now())
+
+  case         Case?        @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  plot         Plot?        @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  uploadedBy   User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([caseId, uploadedAt])
+  @@index([plotId, uploadedAt])
+}
+
+model CaseEvent {
+  id            String               @id @default(cuid())
+  caseId        String
+  eventType     CaseEventType
+  eventAt       DateTime             @default(now())
+  actorUserId   String?
+  title         String
+  summary       String?
+  relatedType   CaseEventRelatedType?
+  relatedId     String?
+  visibleToRole UserRole?
+  createdAt     DateTime             @default(now())
+
+  case          Case                 @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  actorUser     User?                @relation("CaseEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([caseId, eventAt])
+}
+
+model AuditEvent {
+  id            String          @id @default(cuid())
+  entityType    AuditEntityType
+  entityId      String
+  eventType     AuditEventType
+  summary       String
+  performedById String?
+  performedAt   DateTime        @default(now())
+  caseId        String?
+
+  user          User?           @relation("AuditEventActor", fields: [performedById], references: [id], onDelete: SetNull)
+  case          Case?           @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([entityType, entityId])
+  @@index([caseId])
+}

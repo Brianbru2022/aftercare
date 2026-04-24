@@ -1,0 +1,9 @@
+ALTER TABLE "Site"
+ADD COLUMN "planImagePath" TEXT,
+ADD COLUMN "planImageMimeType" TEXT,
+ADD COLUMN "planImageUploadedAt" TIMESTAMP(3);
+
+ALTER TABLE "Plot"
+ADD COLUMN "planPosX" DOUBLE PRECISION,
+ADD COLUMN "planPosY" DOUBLE PRECISION,
+ADD COLUMN "houseType" TEXT;
